@@ -320,3 +320,5 @@ button, .opt, .tile, .node { touch-action: manipulation; }
 .fix .say { position: absolute; right: 14px; top: 14px; }
 .page > .card { margin-top: 10px; }
 .tipcard { background: var(--sun-bg); border-color: transparent; }
+
+.bubnl { display: block; font-size: 14px; color: var(--soft); margin-top: 4px; }

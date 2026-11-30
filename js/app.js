@@ -240,19 +240,20 @@ const callModel = () => state.settings.callModel || 'claude-haiku-5-5';
 function callContext() {
   const doneUnits = UNITS.filter(u => unitDone(u)), cur = UNITS.find(u => !unitDone(u)) || UNITS[UNITS.length - 1];
   const n = doneUnits.length, level = n >= 62 ? 'B2' : n >= 40 ? 'B1' : n >= 22 ? 'A2' : 'A1';
-  const known = Object.entries(state.cards).filter(([id, c]) => id.endsWith('#p') && c.reps > 0 && itemOf(id)).sort((a, b) => b[1].last - a[1].last).slice(0, 150).map(([id]) => itemOf(id).es);
+  const known = Object.entries(state.cards).filter(([id, c]) => id.endsWith('#p') && c.reps > 0 && itemOf(id)).sort((a, b) => b[1].last - a[1].last).slice(0, 900).map(([id]) => itemOf(id).es);
   return { level, units: n, cur, grammar: [...doneUnits.slice(-14), cur].map(u => u.goal).join('; '), words: known.join(', ') };
 }
-const scenarios = () => { const { cur } = callContext(); return [['Vrij gesprek', 'A free, friendly chat about the learner: how they are, their day, what they like.'], [cur.title, `Practise this goal from the unit the learner is working on: ${cur.goal}. Set up a small everyday situation around it and play your part.`], ['In een café', 'You are the waiter in a café in Madrid and the learner is the customer. Take the order, ask follow-up questions, and bring the bill at the end.']]; };
+const scenarios = () => { const { cur } = callContext(); return [['Vrij gesprek', 'A free, friendly chat about the learner: how they are, their day, what they like.'], [cur.title, `Practise this goal from the unit the learner is working on: ${cur.goal}. Set up a small everyday situation around it and play your part.`], callContext().units >= 18 ? ['In een café', 'You are the waiter in a café in Madrid and the learner is the customer. Take the order, ask follow-up questions, and bring the bill at the end.'] : ['Kennismaken', 'You and the learner meet for the first time. Get to know each other with the simplest questions the learner can already answer.']]; };
 async function callTurn() {
   call.status = 'denkt'; call.error = ''; render();
   try {
     const res = await ask({ model: call.model, system: call.system, messages: call.messages });
     if (!call || call.phase !== 'live') return;
     call.messages.push({ role: 'assistant', content: res.content });
-    call.log.push(['t', res.text]); call.cost += cost(call.model, res.usage);
+    const [es, nl = ''] = res.text.split(/\s*NL:\s*/);   // regel 1 Spaans, regel 2 de vertaling
+    call.log.push(['t', es.trim(), nl.trim()]); call.cost += cost(call.model, res.usage);
     call.status = 'praat'; render();
-    tts(res.text, () => { if (call && call.phase === 'live') { call.status = ''; render(); if (SR) callHear(); } });
+    tts(es.trim(), () => { if (call && call.phase === 'live') { call.status = ''; render(); if (SR) callHear(); } });
   } catch (e) { call.status = ''; call.error = errorText(e); render(); }
 }
 function callSay(text) {
@@ -313,9 +314,9 @@ function callView() {
         <div style="display:grid;gap:12px;margin-top:16px"><button class="btn" data-act="call-new">Nog een gesprek</button><button class="btn ghost" data-act="call-close">Klaar</button></div>` : ''}</div>`;
   }
   const st = call.status, lines = call.log.slice(-8);
-  return `<div class="session callscreen"><div class="sbar"><b style="flex:1">${h(call.scenario)}</b><button class="hang" data-act="call-end" aria-label="Ophangen">${ICON.phone}</button></div>
+  return `<div class="session callscreen"><div class="sbar"><b style="flex:1">${h(call.scenario)}</b><button class="dot ${call.nl ? 'next' : ''}" data-act="call-nl">NL</button><button class="hang" data-act="call-end" aria-label="Ophangen">${ICON.phone}</button></div>
     <div class="callhead">${sol(st === 'praat' ? 'party' : st === 'denkt' ? 'think' : 'happy')}<div class="callstatus">${st || '&nbsp;'}</div></div>
-    <div class="chat">${lines.map(([who, t]) => `<button class="bub ${who}" data-act="say" data-text="${h(t)}"><span class="es">${h(t)}</span></button>`).join('')}</div>
+    <div class="chat">${lines.map(([who, t, nl]) => `<button class="bub ${who}" data-act="say" data-text="${h(t)}"><span class="es">${h(t)}</span>${call.nl && nl ? `<span class="bubnl">${h(nl)}</span>` : ''}</button>`).join('')}</div>
     ${call.error ? `<div class="tip">${h(call.error)}</div>` : ''}
     <div class="foot"><div><div class="inrow"><input class="field es callfield" enterkeyhint="send" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="es" placeholder="Spaans">
       ${SR ? `<button class="mic ${st === 'luistert' ? 'on' : ''}" data-act="call-mic" aria-label="Praten">${ICON.mic}</button>` : ''}
@@ -618,6 +619,7 @@ const ACT = {
   'key-clear': () => { setKey(''); render(); },
   'call-start': el => callStart(+el.dataset.i),
   'call-mic': () => callHear(),
+  'call-nl': () => { call.nl = !call.nl; render(); },
   'call-send': () => { const f = app.querySelector('.callfield'); if (f) callSay(f.value); },
   'call-end': () => callEnd(),
   'call-new': () => { call = null; render(); },

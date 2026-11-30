@@ -1,5 +1,5 @@
 // Maakt de app offline bruikbaar: de app zelf wordt vooraf bewaard, audio zodra je die hebt gehoord.
-const CACHE = 'pocoapoco-10';
+const CACHE = 'pocoapoco-11';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2',
   'audio/index.json', 'js/app.js', 'js/content.js', 'js/session.js', 'js/fsrs.js', 'js/grade.js', 'js/verbs.js', 'js/store.js', 'js/hash.js', 'js/call.js', 'js/icons.js', 'js/wordicons.js',
   'js/content/a1a.js', 'js/content/a1b.js', 'js/content/a2.js', 'js/content/b1.js', 'js/content/b2.js', 'js/content/extra-a1.js', 'js/content/extra-a2.js', 'js/content/extra-b1.js', 'js/content/extra-b2.js'];

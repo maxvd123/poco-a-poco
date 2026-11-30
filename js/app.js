@@ -122,6 +122,7 @@ const confetti = () => `<div class="confetti">${Array.from({ length: 36 }, (_, i
 
 /* ---------- Inspreken ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let micBlocked = false;   // de browser weigert de microfoon; toon dat in het scherm in plaats van een pop-up
 let rec = null;
 function listen() {
   if (rec) { rec.stop(); return; }
@@ -132,7 +133,7 @@ function listen() {
   rec.lang = ses.q.lang === 'es' ? 'es-ES' : 'nl-NL';
   rec.interimResults = true;
   rec.onresult = e => { f.value = [...e.results].map(r => r[0].transcript).join(' ').replace(/[.。]$/, ''); };
-  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') alert('De microfoon is geblokkeerd. Sta hem toe via het slotje in de adresbalk.'); };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micBlocked = true; };
   rec.onend = () => { rec = null; btn?.classList.remove('on'); f.focus(); };
   btn?.classList.add('on');
   rec.start();
@@ -161,7 +162,7 @@ async function record() {
   if (!mobile) try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); mr = new MediaRecorder(stream); mr.ondataavailable = e => chunks.push(e.data); mr.start(); } catch { /* zonder opname verder */ }
   rec = new SR(); rec.lang = 'es-ES'; rec.maxAlternatives = 5; rec.interimResults = true;   // tussenresultaten bewaren, zodat vroeg stoppen niets weggooit
   rec.onresult = e => { const last = e.results[e.results.length - 1]; alts = [[...e.results].map(r => r[0].transcript).join(' '), ...[...last].map(a => a.transcript)]; };
-  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') alert('De microfoon is geblokkeerd. Sta hem toe via het slotje in de adresbalk.'); };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micBlocked = true; };
   rec.onend = () => {
     rec = null;
     const fin = () => {
@@ -187,7 +188,7 @@ function speakView(bar) {
   return `<div class="session">${bar}<span class="tag">Uitspraak</span><h2 class="qtitle">${h(q.title)}</h2>
     <div class="card speakcard"><button class="say" data-act="say" data-text="${h(q.say)}">${ICON.say}</button>
       <div><div class="es spk">${words}</div><div class="small soft">${h(item.nl)}</div></div></div>
-    ${sp.done ? `<div class="spres"><p><b>${pct}%</b> verstaan${sp.heard ? `. Gehoord: <span class="es">«${h(sp.heard)}»</span>` : '. Ik hoorde niets; praat wat dichter bij de microfoon.'}</p>
+    ${sp.done ? `<div class="spres">${micBlocked ? '<div class="tip">De microfoon is geblokkeerd. Sta hem toe via het slotje in de adresbalk.</div>' : ''}<p><b>${pct}%</b> verstaan${sp.heard ? `. Gehoord: <span class="es">«${h(sp.heard)}»</span>` : '. Ik hoorde niets; praat wat dichter bij de microfoon.'}</p>
         <div class="row" style="margin-top:12px">${sp.url ? '<button class="btn ghost" data-act="replay">Jouw opname</button>' : ''}<button class="btn ghost" data-act="say" data-text="${h(q.say)}">Voorbeeld</button><button class="btn ghost" data-act="again">Opnieuw</button></div></div>`
       : `<button class="micbig ${sp.rec ? 'on' : ''}" data-act="rec">${ICON.mic}</button>`}
     <div class="foot ${sp.done ? (good ? 'ok' : 'hint') : ''}"><div>${sp.done
@@ -396,7 +397,9 @@ function nextQ() {
   const q = ses.q;
   if (q.kind === 'match') { const idx = q.pairs.map((_, i) => i), sh = a => a.sort(() => Math.random() - 0.5); ses.m = { es: sh([...idx]), nl: sh([...idx]), done: [], pick: null, wrong: null, left: q.pairs.length, miss: 0 }; }
   render(); window.scrollTo(0, 0);
-  if (q.say && (q.kind === 'intro' || q.kind === 'speak' || q.mode === 'listen' || q.lang === 'nl')) speak(q.say);
+  // Spreekvraag: eerst het voorbeeld, daarna gaat de microfoon vanzelf aan en stopt hij als je klaar bent.
+  if (q.kind === 'speak') speak(q.say, () => { if (view.name === 'session' && ses && ses.q === q && !ses.sp) record(); });
+  else if (q.say && (q.kind === 'intro' || q.mode === 'listen' || q.lang === 'nl')) speak(q.say);
   const f = app.querySelector('.field'); if (f) f.focus();
 }
 function submit(given) {
@@ -632,7 +635,7 @@ const ACT = {
   mpick: el => matchPick(el.dataset.side, +el.dataset.i),
   rec: () => record(),
   replay: () => { player?.pause(); synth?.cancel(); player = new Audio(ses.sp.url); player.play(); },
-  again: () => { ses.sp = null; render(); },
+  again: () => { ses.sp = null; render(); record(); },
   nospeak: () => { rec?.stop(); const n = ses.queue.filter(e => e.speak).length + 1; ses.queue = ses.queue.filter(e => !e.speak); ses.total -= n; nextQ(); },
   pick: el => submit(ses.q.options[+el.dataset.i]),
   check: () => submit(ses.q.kind === 'type' ? app.querySelector('.field').value : ses.built.map(i => ses.q.tiles[i]).join(' ')),

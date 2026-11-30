@@ -20,6 +20,9 @@ export const NAMES = new Set(['Ana', 'Luis', 'Tom', 'María', 'Carlos', 'España
 
 const addLex = text => norm(text).split(' ').forEach(t => LEXICON.add(t));
 
+// Woorden uit de kernlessen gaan voor: een extra woordles slaat een woord over dat ergens in de kern al voorkomt.
+const CORE = new Set(UNITS.flatMap(u => u.lessons.flatMap(l => (l.w || []).map(w => 'w:' + w[0]))));
+
 for (const unit of UNITS) {
   const extra = EXTRA[unit.id] || {};
   unit.story = extra.story || null;
@@ -27,7 +30,8 @@ for (const unit of UNITS) {
   [...unit.lessons.map(l => [l, false]), ...(extra.words || []).map(l => [l, true])].forEach(([l, bonus], idx) => {
     const lesson = { key: `${unit.id}.${idx}`, unit, idx, items: [], bonus, src: l };
     const add = item => {
-      if (ITEMS[item.id]) { if (bonus) return false; throw new Error('dubbel item: ' + item.id); }
+      if (bonus && (ITEMS[item.id] || CORE.has(item.id))) return false;
+      if (ITEMS[item.id]) throw new Error('dubbel item: ' + item.id);
       ITEMS[item.id] = Object.assign(item, { unit: unit.id, lesson: lesson.key });
       lesson.items.push(item.id);
       return true;

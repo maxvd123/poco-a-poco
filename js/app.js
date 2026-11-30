@@ -4,6 +4,7 @@ import { buildSession, makeQuestion, check, apply, dueCards, nextLesson, recentA
 import { LABELS, GRAMMAR, norm, strip, lev } from './grade.js';
 import { audioKey } from './hash.js';
 import { ICONS } from './icons.js';
+import { ask, cost, errorText, getKey, setKey, systemPrompt, FEEDBACK_SYSTEM, MODELS } from './call.js';
 import { WORDICON } from './wordicons.js';
 import { lemmas } from './verbs.js';
 import { dayKey, dayStart, DAY } from './fsrs.js';
@@ -24,6 +25,7 @@ const ICON = {
   star: svg('<path d="M12 3l2.700 5.600 6.100.800-4.500 4.300 1.100 6.100L12 16.900l-5.400 2.900 1.100-6.100L3.200 9.400l6.100-.800z" fill="currentColor" stroke="none"/>'),
   lock: svg('<rect x="5" y="11" width="14" height="10" rx="2.500" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   chat: svg('<path d="M4 5h16v11H10l-5 4v-4H4z" fill="currentColor" stroke-linejoin="round"/>'),
+  phone: svg('<path d="M6.500 3.500h3l1.500 4.500-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2 4.500 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 5.500a2 2 0 0 1 2-2z" fill="currentColor" stroke-linejoin="round"/>'),
   flame: svg('<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" fill="currentColor" stroke="none"/>'),
   learn: svg('<path d="M4 5h7a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4zM20 5h-3a3 3 0 0 0-3 3"/><path d="M14 19a2 2 0 0 1 2-2h4V5"/>'),
   chart: svg('<path d="M5 20V11M12 20V4M19 20v-6"/>'),
@@ -232,6 +234,94 @@ function matchView(bar) {
     ${m.left === 0 ? `<div class="foot ok"><div><div class="fb"><div class="fbhead">${sol(m.miss ? 'happy' : 'party')}<h3>${ses.praise || '¡Muy bien!'}</h3></div></div><button class="btn ok" data-act="next">Verder</button></div></div>` : ''}</div>`;
 }
 
+/* ---------- Bellen met Tigre ---------- */
+let call = null;
+const callModel = () => state.settings.callModel || 'claude-haiku-5-5';
+function callContext() {
+  const doneUnits = UNITS.filter(u => unitDone(u)), cur = UNITS.find(u => !unitDone(u)) || UNITS[UNITS.length - 1];
+  const n = doneUnits.length, level = n >= 62 ? 'B2' : n >= 40 ? 'B1' : n >= 22 ? 'A2' : 'A1';
+  const known = Object.entries(state.cards).filter(([id, c]) => id.endsWith('#p') && c.reps > 0 && itemOf(id)).sort((a, b) => b[1].last - a[1].last).slice(0, 150).map(([id]) => itemOf(id).es);
+  return { level, units: n, cur, grammar: [...doneUnits.slice(-14), cur].map(u => u.goal).join('; '), words: known.join(', ') };
+}
+const scenarios = () => { const { cur } = callContext(); return [['Vrij gesprek', 'A free, friendly chat about the learner: how they are, their day, what they like.'], [cur.title, `Practise this goal from the unit the learner is working on: ${cur.goal}. Set up a small everyday situation around it and play your part.`], ['In een café', 'You are the waiter in a café in Madrid and the learner is the customer. Take the order, ask follow-up questions, and bring the bill at the end.']]; };
+async function callTurn() {
+  call.status = 'denkt'; call.error = ''; render();
+  try {
+    const res = await ask({ model: call.model, system: call.system, messages: call.messages });
+    if (!call || call.phase !== 'live') return;
+    call.messages.push({ role: 'assistant', content: res.content });
+    call.log.push(['t', res.text]); call.cost += cost(call.model, res.usage);
+    call.status = 'praat'; render();
+    tts(res.text, () => { if (call && call.phase === 'live') { call.status = ''; render(); if (SR) callHear(); } });
+  } catch (e) { call.status = ''; call.error = errorText(e); render(); }
+}
+function callSay(text) {
+  text = text.trim();
+  if (!text || !call || call.phase !== 'live' || call.status === 'denkt') return;
+  synth?.cancel(); rec?.stop();
+  call.log.push(['u', text]); call.messages.push({ role: 'user', content: text });
+  callTurn();
+}
+function callHear() {
+  if (rec) { rec.stop(); return; }
+  if (!SR || !call || call.phase !== 'live') return;
+  synth?.cancel();
+  let heard = '';
+  rec = new SR(); rec.lang = 'es-ES'; rec.interimResults = true;
+  rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(' '); const f = app.querySelector('.callfield'); if (f) f.value = heard; };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { call.error = 'De microfoon is geblokkeerd.'; } };
+  rec.onend = () => { rec = null; if (!call || call.phase !== 'live') return; if (heard.trim()) callSay(heard); else { call.status = ''; render(); } };
+  call.status = 'luistert'; render();
+  rec.start();
+}
+function callStart(i) {
+  const ctx = callContext(), [name, brief] = scenarios()[i];
+  call = { phase: 'live', model: callModel(), scenario: name, system: systemPrompt({ ...ctx, scenario: brief }), messages: [{ role: 'user', content: '(El estudiante contesta la llamada.)' }], log: [], cost: 0, status: '', error: '', t0: now() };
+  callTurn();
+}
+async function callEnd() {
+  synth?.cancel(); rec?.stop();
+  const mine = call.log.filter(l => l[0] === 'u').length;
+  if (!mine) { call = null; return render(); }
+  call.phase = 'feedback'; call.fb = null; render();
+  (state.calls = state.calls || []).push([call.t0, mine, call.model]);
+  const day = state.days[dayKey(now())] || (state.days[dayKey(now())] = { ms: 0, n: 0, ok: 0 });
+  day.ms += Math.min(now() - call.t0, 15 * 60000); day.n += mine; save(state);
+  try {
+    const transcript = call.log.map(([who, t]) => `${who === 't' ? 'Tigre' : 'Leerling'}: ${t}`).join('\n');
+    const res = await ask({ model: call.model, system: FEEDBACK_SYSTEM, messages: [{ role: 'user', content: transcript }], maxTokens: 3000 });
+    call.cost += cost(call.model, res.usage);
+    const raw = res.text.slice(res.text.indexOf('{'), res.text.lastIndexOf('}') + 1);
+    try { call.fb = JSON.parse(raw); } catch { call.fb = { goed: res.text, verbeteringen: [], tip: '' }; }
+  } catch (e) { call.fb = { goed: '', verbeteringen: [], tip: '', error: errorText(e) }; }
+  if (call && call.phase === 'feedback') render();
+}
+function callView() {
+  if (!call) {
+    return `<div class="top"><div class="brand">${LOGO}<b>Bellen</b></div></div><div class="hero">${sol('happy', true)}
+      ${getKey() ? scenarios().map(([name], i) => `<button class="btn ${i ? 'ghost' : ''}" data-act="call-start" data-i="${i}">${h(name)}</button>`).join('')
+        : `<div class="herolabel">API-sleutel nodig</div><button class="btn" data-act="go" data-to="settings">Naar instellingen</button>`}</div>${nav('call')}`;
+  }
+  if (call.phase === 'feedback') {
+    const fb = call.fb;
+    return `<div class="page"><div class="done-hero">${sol(fb ? 'happy' : 'think')}<h1>${fb ? 'Na het gesprek' : 'Even nakijken'}</h1></div>
+      ${fb ? `${fb.error ? `<div class="card"><p>${h(fb.error)}</p></div>` : ''}${fb.goed ? `<div class="card"><p>${h(fb.goed)}</p></div>` : ''}
+        ${(fb.verbeteringen || []).map(v => `<div class="card fix"><p class="soft small">${h(v.jij || '')}</p><p class="es better">${h(v.beter || '')}</p><p class="small">${h(v.waarom || '')}</p>
+          <button class="say mini" data-act="say" data-text="${h(v.beter || '')}">${ICON.say}</button></div>`).join('')}
+        ${fb.tip ? `<div class="card tipcard"><b>Tip</b><p>${h(fb.tip)}</p></div>` : ''}
+        <p class="small soft" style="text-align:center;margin-top:12px">$${call.cost.toFixed(4)}</p>
+        <div style="display:grid;gap:12px;margin-top:16px"><button class="btn" data-act="call-new">Nog een gesprek</button><button class="btn ghost" data-act="call-close">Klaar</button></div>` : ''}</div>`;
+  }
+  const st = call.status, lines = call.log.slice(-8);
+  return `<div class="session callscreen"><div class="sbar"><b style="flex:1">${h(call.scenario)}</b><button class="hang" data-act="call-end" aria-label="Ophangen">${ICON.phone}</button></div>
+    <div class="callhead">${sol(st === 'praat' ? 'party' : st === 'denkt' ? 'think' : 'happy')}<div class="callstatus">${st || '&nbsp;'}</div></div>
+    <div class="chat">${lines.map(([who, t]) => `<button class="bub ${who}" data-act="say" data-text="${h(t)}"><span class="es">${h(t)}</span></button>`).join('')}</div>
+    ${call.error ? `<div class="tip">${h(call.error)}</div>` : ''}
+    <div class="foot"><div><div class="inrow"><input class="field es callfield" enterkeyhint="send" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="es" placeholder="Spaans">
+      ${SR ? `<button class="mic ${st === 'luistert' ? 'on' : ''}" data-act="call-mic" aria-label="Praten">${ICON.mic}</button>` : ''}
+      <button class="mic send" data-act="call-send" aria-label="Versturen">${ICON.back}</button></div></div></div></div>`;
+}
+
 /* ---------- Hulpjes ---------- */
 const now = () => Date.now();
 const todayMs = () => (state.days[dayKey(now())] || { ms: 0 }).ms;
@@ -276,6 +366,7 @@ function home() {
 }
 const nav = on => `<nav class="nav"><div>
   <button class="${on === 'home' ? 'on' : ''}" data-act="go" data-to="home">${ICON.learn}Leren</button>
+  <button class="${on === 'call' ? 'on' : ''}" data-act="go" data-to="call">${ICON.phone}Bellen</button>
   <button class="${on === 'stats' ? 'on' : ''}" data-act="go" data-to="stats">${ICON.chart}Inzicht</button>
   <button class="${on === 'settings' ? 'on' : ''}" data-act="go" data-to="settings">${ICON.gear}Instellingen</button></div></nav>`;
 
@@ -499,6 +590,10 @@ function settingsView() {
     <div class="set"><span>Spaanse stem</span><select data-set="voice">${voices.length ? voices.map(x => `<option value="${h(x.name)}" ${v === x ? 'selected' : ''}>${h(x.name)} (${h(x.lang)})</option>`).join('') : '<option>Geen Spaanse stem gevonden</option>'}</select></div>
     <div class="set"><span>Spreektempo</span><input type="range" min="0.6" max="1.1" step="0.05" value="${s.rate}" data-set="rate"></div>
     <button class="btn ghost" style="margin-top:14px" data-act="say" data-text="buenas noches">Test de stem</button></div>
+    <div class="sec">Bellen met Tigre</div><div class="card">
+      <div class="set"><span>API-sleutel${getKey() ? ' (opgeslagen)' : ''}</span><input type="password" class="keyfield" data-set="apikey" autocomplete="off" placeholder="sk-ant-..."></div>
+      <div class="set"><span>Model</span><select data-set="callModel">${MODELS.map(([id, name]) => `<option value="${id}" ${callModel() === id ? 'selected' : ''}>${h(name)}</option>`).join('')}</select></div>
+      ${getKey() ? '<button class="btn ghost" style="margin-top:14px" data-act="key-clear">Sleutel wissen</button>' : ''}</div>
     <div class="sec">Je voortgang</div><div class="card" style="display:grid;gap:12px">
       <button class="btn ghost" data-act="export">Reservekopie opslaan</button>
       <button class="btn ghost" data-act="import">Reservekopie terugzetten</button>
@@ -506,7 +601,7 @@ function settingsView() {
 }
 
 /* ---------- Tekenen en bediening ---------- */
-const VIEWS = { home, session: sessionView, done: doneView, unit: unitView, dialog: dialogView, story: dialogView, stats: statsView, settings: settingsView };
+const VIEWS = { home, session: sessionView, done: doneView, unit: unitView, dialog: dialogView, story: dialogView, call: callView, stats: statsView, settings: settingsView };
 function render() { app.innerHTML = VIEWS[view.name](); }
 
 const ACT = {
@@ -520,6 +615,13 @@ const ACT = {
   unit: el => go('unit', { unit: +el.dataset.unit }),
   dialog: el => go('dialog', { unit: +el.dataset.unit, answers: {} }),
   say: el => speak(el.dataset.text),
+  'key-clear': () => { setKey(''); render(); },
+  'call-start': el => callStart(+el.dataset.i),
+  'call-mic': () => callHear(),
+  'call-send': () => { const f = app.querySelector('.callfield'); if (f) callSay(f.value); },
+  'call-end': () => callEnd(),
+  'call-new': () => { call = null; render(); },
+  'call-close': () => { call = null; go('home'); },
   mic: () => listen(),
   quit: () => { synth?.cancel(); player?.pause(); commit(); go('home'); },
   next: () => { if (ses.q.kind === 'speak' || ses.q.kind === 'match') ses.cleared++; commit(); nextQ(); },
@@ -547,10 +649,12 @@ app.addEventListener('click', e => { const el = e.target.closest('[data-act]'); 
 app.addEventListener('change', e => {
   const k = e.target.dataset.set; if (!k) return;
   const v = e.target.value;
+  if (k === 'apikey') { if (v.trim()) setKey(v); return render(); }   // de sleutel staat los van de voortgang en zit niet in de reservekopie
   state.settings[k] = k === 'goalMin' ? +v : k === 'rate' ? +v : ['sound', 'sfx', 'speak'].includes(k) ? !!v : v;
   save(state); render();
 });
 document.addEventListener('keydown', e => {
+  if (view.name === 'call' && e.key === 'Enter' && e.target.classList?.contains('callfield')) { e.preventDefault(); return ACT['call-send'](); }
   if (view.name !== 'session') return;
   const q = ses.q;
   if (e.key === 'Enter') { e.preventDefault(); if (q.kind === 'speak') { if (ses.sp?.done) ACT.next(); } else if (q.kind === 'match') { if (ses.m.left === 0) ACT.next(); } else if (ses.phase === 'fb' || q.kind === 'intro') ACT.next(); else if (q.kind !== 'mc') ACT.check(); }

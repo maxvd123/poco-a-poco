@@ -301,3 +301,22 @@ button, .opt, .tile, .node { touch-action: manipulation; }
 .wicon { width: 26px; height: 26px; flex: none; color: var(--blue); }
 .pic { margin-top: 12px; }
 .pic .wicon { width: 92px; height: 92px; color: var(--pri); }
+
+/* Bellen */
+.nav button { font-size: 11px; }
+.callscreen { padding-bottom: 110px; }
+.hang { width: 46px; height: 46px; border-radius: 50%; background: var(--bad); color: #fff; display: grid; place-items: center; transform: rotate(135deg); }
+.hang svg { width: 24px; height: 24px; }
+.callhead { display: grid; justify-items: center; gap: 4px; padding: 6px 0 10px; }
+.callhead .sol { width: 110px; height: 98px; }
+.callstatus { font-weight: 800; font-size: 14px; color: var(--soft); letter-spacing: .06em; text-transform: uppercase; min-height: 20px; }
+.chat { display: flex; flex-direction: column; gap: 10px; }
+.bub { max-width: 84%; text-align: left; padding: 11px 16px; border-radius: 22px; font-size: 19px; line-height: 1.3; background: var(--card); border: 2px solid var(--line); align-self: flex-start; border-bottom-left-radius: 6px; }
+.bub.u { align-self: flex-end; background: var(--pri-bg); border-color: transparent; border-radius: 22px; border-bottom-right-radius: 6px; }
+.mic.send { transform: rotate(180deg); background: var(--pri); color: #fff; }
+.keyfield { font: inherit; width: 55%; padding: 8px 12px; border-radius: 999px; border: 2px solid var(--line); background: var(--card); color: var(--ink); }
+.fix { position: relative; margin-top: 10px; display: grid; gap: 4px; padding-right: 60px; }
+.fix .better { font-size: 20px; color: var(--ok); }
+.fix .say { position: absolute; right: 14px; top: 14px; }
+.page > .card { margin-top: 10px; }
+.tipcard { background: var(--sun-bg); border-color: transparent; }

@@ -5,7 +5,6 @@ import { LABELS, GRAMMAR, norm, strip, lev } from './grade.js';
 import { audioKey } from './hash.js';
 import { lemmas } from './verbs.js';
 import { dayKey, dayStart, DAY } from './fsrs.js';
-import { EMOJI, UNIT_EMOJI } from './emoji.js';
 
 const app = document.getElementById('app');
 let state = load();
@@ -19,6 +18,10 @@ const ICON = {
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  check: svg('<path d="M5 12.500l4.500 4.500L19 7.500" stroke-width="3.200"/>'),
+  star: svg('<path d="M12 3l2.700 5.600 6.100.800-4.500 4.300 1.100 6.100L12 16.900l-5.400 2.900 1.100-6.100L3.200 9.400l6.100-.800z" fill="currentColor" stroke="none"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="10" rx="2.500" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  chat: svg('<path d="M4 5h16v11H10l-5 4v-4H4z" fill="currentColor" stroke-linejoin="round"/>'),
   flame: svg('<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" fill="currentColor" stroke="none"/>'),
   learn: svg('<path d="M4 5h7a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4zM20 5h-3a3 3 0 0 0-3 3"/><path d="M14 19a2 2 0 0 1 2-2h4V5"/>'),
   chart: svg('<path d="M5 20V11M12 20V4M19 20v-6"/>'),
@@ -246,13 +249,13 @@ function home() {
   const units = UNITS.map(u => {
     const open = unitOpen(u), done = unitDone(u);
     const ban = `${LEVELS[u.id] ? `<div class="sec">Niveau ${LEVELS[u.id]}</div>` : ''}<button class="ban ${done ? 'done' : open ? '' : 'lock'}" data-act="unit" data-unit="${u.id}" ${open ? '' : 'disabled'}>
-      <small>Unit ${u.id}</small><b>${UNIT_EMOJI[u.id] || ''} ${h(u.title)}</b></button>`;
+      <small>Unit ${u.id}</small><b>${h(u.title)}</b></button>`;
     if (!open) return ban;
     const node = (cls, act, attr, icon) => `<button class="node ${cls}" style="--x:${[0, 56, 0, -56][k++ % 4]}px" data-act="${act}" ${attr}>${icon}</button>`;
     const nodes = lessonsOf(u).map(l => {
       const d = state.done.includes(l.key), n = lesson && l.key === lesson.key;
-      return node(d ? 'done' : n ? 'next' : 'lock', d ? 'redo' : n ? 'start' : '', `data-key="${l.key}" ${d || n ? '' : 'disabled'}`, d ? '✓' : n ? '★' : '🔒');
-    }).join('') + (done ? node(state.dialogs.includes(u.id) ? 'done' : 'talk', 'dialog', `data-unit="${u.id}"`, '💬') : '');
+      return node(d ? 'done' : n ? 'next' : 'lock', d ? 'redo' : n ? 'start' : '', `data-key="${l.key}" ${d || n ? '' : 'disabled'}`, d ? ICON.check : n ? ICON.star : ICON.lock);
+    }).join('') + (done ? node(state.dialogs.includes(u.id) ? 'done' : 'talk', 'dialog', `data-unit="${u.id}"`, ICON.chat) : '');
     return `${ban}<div class="snake">${nodes}</div>`;
   }).join('');
   return `<div class="top"><div class="brand">${LOGO}<b>Poco a poco</b></div><span class="chip">${ICON.flame}${streak(state, t)}</span><span class="chip goal">${mins}/${goal} min</span></div>
@@ -344,7 +347,7 @@ function sessionView() {
   const pct = ses.total ? (ses.cleared / ses.total) * 100 : 0;
   const bar = `<div class="sbar"><button class="x" data-act="quit" aria-label="Stoppen">${ICON.x}</button><div class="prog"><i style="width:${pct}%"></i></div></div>`;
   if (q.kind === 'intro') {
-    return `<div class="session">${bar}<div class="card intro"><span class="tag">Nieuw</span>${EMOJI[item.es] ? `<div class="pic">${EMOJI[item.es]}</div>` : ''}
+    return `<div class="session">${bar}<div class="card intro"><span class="tag">Nieuw</span>
       <button class="say" style="margin:10px auto 0" data-act="say" data-text="${h(item.es)}">${ICON.say}</button>
       <div class="es big">${h(item.es)}</div><div class="nl">${h(item.nl)}</div>
       ${item.note ? `<div class="note">${h(item.note)}</div>` : ''}</div>
@@ -357,7 +360,6 @@ function sessionView() {
   const prompt = listen
     ? `<button class="say big" data-act="say" data-text="${h(q.say)}">${ICON.say}</button>`
     : `<div class="prompt">${q.say ? `<button class="say" data-act="say" data-text="${h(q.say)}">${ICON.say}</button>` : ''}
-        ${item.type === 'w' && q.lang === 'es' && EMOJI[item.es] ? `<div class="pic small">${EMOJI[item.es]}</div>` : ''}
         <div class="txt ${q.lang === 'nl' ? 'es' : ''}">${item.type === 'c' ? `${h(item.nl)}<div class="clz es">${shown}</div>` : shown}${ses.gloss ? `<div class="gloss">${h(ses.gloss)}</div>` : ''}</div></div>`;
   let body = '';
   if (q.kind === 'mc') {
@@ -390,7 +392,7 @@ function footer() {
   let head, lines = [];
   if (res.ok && !ses.first) {
     head = res.kind === 'typo' ? 'Goed, met een tikfout' : res.kind === 'accent' ? 'Goed, let op het accent' : ses.praise;
-    if (ses.combo >= 5 && ses.combo % 5 === 0) head += ` 🔥 ${ses.combo} op rij`;
+    if (ses.combo >= 5 && ses.combo % 5 === 0) head += ` · ${ses.combo} op rij`;
     if (res.kind !== 'exact' || q.kind === 'type') lines.push(`<div class="ans ${q.lang === 'es' ? 'es' : ''}">${h(model)}</div>`);
     if (res.kind === 'pronoun') lines.push(`<p>${h(LABELS['PRO-SUBJ'][1])}</p>`);
   } else {
@@ -411,9 +413,9 @@ function doneView() {
   const monday = dayStart(t) - ((new Date(t - 6 * 3600000).getDay() + 6) % 7) * DAY;
   const week = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((d, i) => {
     const ts = monday + i * DAY, on = (state.days[dayKey(ts)] || {}).n > 0, today = dayKey(ts) === dayKey(t);
-    return `<div><i class="${today ? 'now' : on ? 'on' : ''}">${on ? '✓' : ''}</i>${d}</div>`;
+    return `<div><i class="${today ? 'now' : on ? 'on' : ''}">${on ? ICON.check : ''}</i>${d}</div>`;
   }).join('');
-  return `<div class="page"><div class="done-hero">${sol('party')}<div class="bigno">🔥 ${n}</div><h1>${n === 1 ? 'dag' : 'dagen'} op rij</h1></div>
+  return `<div class="page"><div class="done-hero">${sol('party')}<div class="bigno">${ICON.flame}${n}</div><h1>${n === 1 ? 'dag' : 'dagen'} op rij</h1></div>
     <div class="card"><div class="week">${week}</div></div>
     <div class="tiles" style="margin-top:12px"><div class="card stat"><b>${acc}%</b><span>goed</span></div><div class="card stat"><b>${ses.newWords}</b><span>nieuwe woorden</span></div></div>
     ${codes.length ? `<div class="sec">Nog oefenen</div><div class="card">${codes.map(([c, x]) => `<p style="margin:6px 0"><b>${h(LABELS[c][0])}</b> <span class="soft">${x}x</span></p>`).join('')}</div>` : ''}
@@ -428,7 +430,7 @@ function unitView() {
     <h1>${h(u.title)}</h1><p class="soft">${h(u.goal)}</p>
     <div class="prose">${u.intro}</div>
     <div class="sec">Woorden in deze unit</div><div class="words">${words.map(w => `<div class="word">
-      <button class="say mini" data-act="say" data-text="${h(w.es)}">${ICON.say}</button><span class="es">${EMOJI[w.es] ? EMOJI[w.es] + ' ' : ''}${h(w.es)}</span><span class="nl">${h(w.nl)}</span></div>`).join('')}</div></div>`;
+      <button class="say mini" data-act="say" data-text="${h(w.es)}">${ICON.say}</button><span class="es">${h(w.es)}</span><span class="nl">${h(w.nl)}</span></div>`).join('')}</div></div>`;
 }
 function dialogView() {
   const u = UNITS.find(x => x.id === view.unit), d = u.dialog, a = view.answers || {};

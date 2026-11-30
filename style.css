@@ -284,3 +284,9 @@ button, .opt, .tile, .node { touch-action: manipulation; }
 .opt.mt.good { opacity: .55; }
 
 .clz { font-size: 26px; margin-top: 10px; color: var(--blue); }
+
+/* Eigen iconen in plaats van emoji */
+.node svg { width: 32px; height: 32px; }
+.node.lock svg { width: 24px; height: 24px; color: var(--soft); }
+.week i svg { width: 18px; height: 18px; }
+.bigno svg { width: 56px; height: 56px; vertical-align: -8px; margin-right: 6px; }

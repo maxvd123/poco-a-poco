@@ -240,7 +240,8 @@ function home() {
   const hold = lesson && (recentAccuracy(state) < 0.75 || due > 40);
   const mins = Math.floor(todayMs() / 60000), goal = state.settings.goalMin;
   const hasWeak = Object.values(state.cards).some(c => c.lapses > 0);
-  const label = lesson && !hold ? `Les ${lesson.unit.id}.${lesson.idx + 1} · ${lesson.unit.title}` : (due || hold) ? `Herhaling · ${due}` : 'Extra oefenen';
+  const resume = state.resume && state.resume.day === dayKey(t) && state.resume.queue.length;
+  const label = resume ? 'Verder waar je was' : lesson && !hold ? `Les ${lesson.unit.id}.${lesson.idx + 1} · ${lesson.unit.title}` : (due || hold) ? `Herhaling · ${due}` : 'Extra oefenen';
   let k = 0;
   const units = UNITS.map(u => {
     const open = unitOpen(u), done = unitDone(u);
@@ -256,7 +257,7 @@ function home() {
   }).join('');
   return `<div class="top"><div class="brand">${LOGO}<b>Poco a poco</b></div><span class="chip">${ICON.flame}${streak(state, t)}</span><span class="chip goal">${mins}/${goal} min</span></div>
     <div class="hero">${sol(hold ? 'think' : 'happy', true)}<div class="herolabel">${h(label)}</div>
-      <button class="btn" data-act="start">Begin</button>
+      <button class="btn" data-act="start">${resume ? 'Verder' : 'Begin'}</button>
       ${(lesson && !hold && due) || hasWeak ? `<div class="row">
         ${lesson && !hold && due ? `<button class="btn ghost" data-act="review">Herhalen (${due})</button>` : ''}
         ${hasWeak ? `<button class="btn ghost" data-act="weak">Zwakke punten</button>` : ''}</div>` : ''}</div>
@@ -269,6 +270,13 @@ const nav = on => `<nav class="nav"><div>
 
 /* ---------- Sessie ---------- */
 function startSession(mode) {
+  // Een onderbroken sessie van dezelfde dag gaat verder waar je was.
+  const r = state.resume;
+  if (mode === 'auto' && r && r.day === dayKey(now()) && r.queue.length) {
+    ses = { ...r, queue: [...r.queue], lesson: LESSONS.find(l => l.key === r.lesson) || null, codes: { ...r.codes }, t0: now() };
+    view = { name: 'session' };
+    return nextQ();
+  }
   const s = buildSession(state, now(), mode, { speak: !!SR && state.settings.speak !== false, match: true });
   if (!s.queue.length) return;
   ses = { ...s, total: s.queue.filter(e => !e.intro).length, cleared: 0, n: 0, ok: 0, codes: {}, newWords: 0, t0: now() };
@@ -278,6 +286,8 @@ function startSession(mode) {
 function nextQ() {
   if (!ses.queue.length) return finish();
   const entry = ses.queue.shift();
+  state.resume = { day: dayKey(now()), queue: [entry, ...ses.queue], lesson: ses.lesson ? ses.lesson.key : null, kind: ses.kind, total: ses.total, cleared: ses.cleared, n: ses.n, ok: ses.ok, codes: ses.codes, newWords: ses.newWords, combo: ses.combo || 0 };
+  save(state);
   rec?.stop();
   Object.assign(ses, { q: makeQuestion(entry, state, hasAudio()), phase: 'ask', sp: null, gloss: '', m: null, first: null, res: null, given: '', built: [], qt: performance.now() });
   const q = ses.q;
@@ -322,6 +332,7 @@ function commit() {
 }
 function finish() {
   commit();
+  delete state.resume;
   if (ses.lesson && !state.done.includes(ses.lesson.key)) state.done.push(ses.lesson.key);
   save(state);
   view = { name: 'done' }; render(); window.scrollTo(0, 0);
@@ -499,7 +510,7 @@ const ACT = {
   mic: () => listen(),
   quit: () => { synth?.cancel(); player?.pause(); commit(); go('home'); },
   next: () => { if (ses.q.kind === 'speak' || ses.q.kind === 'match') ses.cleared++; commit(); nextQ(); },
-  override: () => { ses.pending.counted = ses.counted = ses.res = { ok: true, kind: 'exact' }; ses.first = null; ses.combo = (ses.combo || 0) + 1; SFX.ok(); render(); },
+  override: () => { if (!ses.pending) return; ses.pending.counted = ses.counted = ses.res = { ok: true, kind: 'exact' }; ses.first = null; ses.combo = (ses.combo || 0) + 1; SFX.ok(); render(); },
   hint: el => { ses.q.hinted = true; ses.gloss = el.dataset.w + ' = ' + (gloss(el.dataset.w) || '?'); render(); },
   mpick: el => matchPick(el.dataset.side, +el.dataset.i),
   rec: () => record(),
@@ -534,6 +545,9 @@ document.addEventListener('keydown', e => {
 });
 
 navigator.storage?.persist?.(); // vraag de browser de voortgang niet zelf op te ruimen
+// App naar de achtergrond of weggeveegd: verwerk een antwoord dat nog op Verder wachtte.
+document.addEventListener('visibilitychange', () => { if (document.hidden) commit(); });
+window.addEventListener('pagehide', () => commit());
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 render();
 window.poco = { get ses() { return ses; }, get state() { return state; } }; // voor foutzoeken in de console

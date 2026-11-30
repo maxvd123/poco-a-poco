@@ -138,8 +138,8 @@ export function makeQuestion(entry, state, hasAudio = true) {
     return { ...q, kind: 'type', mode: 'listen', lang: 'es', title: 'Typ wat je hoort', show: null, say: item.es, answer: item.es, sub: item.nl };
   }
   const base = { ...q, lang: 'es', show: item.tpl, sub: item.nl, answer: item.es, sayAfter: item.full };
-  if (step === 0) return { ...base, kind: 'mc', mode: 'read', title: 'Kies het goede antwoord', options: shuffle([...item.opts]) };
-  return { ...base, kind: 'type', title: 'Vul in' };
+  if (step === 0) return { ...base, kind: 'mc', mode: 'read', title: 'Maak de Spaanse zin af', options: shuffle([...item.opts]) };
+  return { ...base, kind: 'type', title: 'Maak de Spaanse zin af' };
 }
 
 // Kijkt een antwoord na. Geeft { ok, kind, code }.

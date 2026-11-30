@@ -282,3 +282,5 @@ button, .opt, .tile, .node { touch-action: manipulation; }
 .opt.mt { justify-content: center; text-align: center; padding: 14px 10px; font-size: 17px; min-height: 58px; border-radius: 22px; }
 .opt.sel { border-color: var(--blue); background: var(--blue-bg); box-shadow: 0 4px 0 var(--blue); }
 .opt.mt.good { opacity: .55; }
+
+.clz { font-size: 26px; margin-top: 10px; color: var(--blue); }

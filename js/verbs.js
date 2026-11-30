@@ -71,6 +71,34 @@ const IRR = {
   acordar: ['acuerdo', 'acuerdas', 'acuerda', 'acordamos', 'acordáis', 'acuerdan'],
   agradecer: ['agradezco', 'agradeces', 'agradece', 'agradecemos', 'agradecéis', 'agradecen'],
   llover: ['lluevo', 'llueves', 'llueve', 'llovemos', 'llovéis', 'llueven'],
+  // B2
+  invertir: ['invierto', 'inviertes', 'invierte', 'invertimos', 'invertís', 'invierten'],
+  proponer: ['propongo', 'propones', 'propone', 'proponemos', 'proponéis', 'proponen'],
+  oponer: ['opongo', 'opones', 'opone', 'oponemos', 'oponéis', 'oponen'],
+  mantener: ['mantengo', 'mantienes', 'mantiene', 'mantenemos', 'mantenéis', 'mantienen'],
+  detener: ['detengo', 'detienes', 'detiene', 'detenemos', 'detenéis', 'detienen'],
+  advertir: ['advierto', 'adviertes', 'advierte', 'advertimos', 'advertís', 'advierten'],
+  desmentir: ['desmiento', 'desmientes', 'desmiente', 'desmentimos', 'desmentís', 'desmienten'],
+  referir: ['refiero', 'refieres', 'refiere', 'referimos', 'referís', 'refieren'],
+  negar: ['niego', 'niegas', 'niega', 'negamos', 'negáis', 'niegan'],
+  rogar: ['ruego', 'ruegas', 'ruega', 'rogamos', 'rogáis', 'ruegan'],
+  soñar: ['sueño', 'sueñas', 'sueña', 'soñamos', 'soñáis', 'sueñan'],
+  soler: ['suelo', 'sueles', 'suele', 'solemos', 'soléis', 'suelen'],
+  demostrar: ['demuestro', 'demuestras', 'demuestra', 'demostramos', 'demostráis', 'demuestran'],
+  defender: ['defiendo', 'defiendes', 'defiende', 'defendemos', 'defendéis', 'defienden'],
+  rendir: ['rindo', 'rindes', 'rinde', 'rendimos', 'rendís', 'rinden'],
+  elegir: ['elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen'],
+  reconocer: ['reconozco', 'reconoces', 'reconoce', 'reconocemos', 'reconocéis', 'reconocen'],
+  reducir: ['reduzco', 'reduces', 'reduce', 'reducimos', 'reducís', 'reducen'],
+  proteger: ['protejo', 'proteges', 'protege', 'protegemos', 'protegéis', 'protegen'],
+  acoger: ['acojo', 'acoges', 'acoge', 'acogemos', 'acogéis', 'acogen'],
+  dirigir: ['dirijo', 'diriges', 'dirige', 'dirigimos', 'dirigís', 'dirigen'],
+  fingir: ['finjo', 'finges', 'finge', 'fingimos', 'fingís', 'fingen'],
+  construir: ['construyo', 'construyes', 'construye', 'construimos', 'construís', 'construyen'],
+  destruir: ['destruyo', 'destruyes', 'destruye', 'destruimos', 'destruís', 'destruyen'],
+  sustituir: ['sustituyo', 'sustituyes', 'sustituye', 'sustituimos', 'sustituís', 'sustituyen'],
+  ampliar: ['amplío', 'amplías', 'amplía', 'ampliamos', 'ampliáis', 'amplían'],
+  fiar: ['fío', 'fías', 'fía', 'fiamos', 'fiais', 'fían'],
   llamarse: ['me llamo', 'te llamas', 'se llama', 'nos llamamos', 'os llamáis', 'se llaman'],
 };
 const REG = ['hablar', 'trabajar', 'estudiar', 'vivir', 'comer', 'beber', 'leer', 'escribir', 'aprender',
@@ -89,7 +117,14 @@ const REG = ['hablar', 'trabajar', 'estudiar', 'vivir', 'comer', 'beber', 'leer'
   'preocupar', 'enfadar', 'enamorar', 'soportar', 'sorprender', 'dudar', 'opinar', 'depender', 'equivocar', 'descargar', 'conectar',
   'publicar', 'borrar', 'arreglar', 'comentar', 'asegurar', 'enterar', 'alquilar', 'firmar', 'brindar', 'permitir', 'sacar',
   'matricular', 'repasar', 'concentrar', 'entregar', 'rellenar', 'divorciar', 'quejar', 'solucionar', 'superar', 'atrever',
-  'disfrutar', 'avanzar'];
+  'disfrutar', 'avanzar',
+  // B2
+  'negociar', 'aceptar', 'rechazar', 'comportar', 'perdonar', 'aguantar', 'tratar', 'heredar', 'donar', 'repartir', 'arriesgar', 'renunciar',
+  'operar', 'contagiar', 'curar', 'adelgazar', 'engordar', 'inventar', 'descubrir', 'desarrollar', 'crear', 'lamentar', 'aprovechar',
+  'desperdiciar', 'evitar', 'declarar', 'anunciar', 'afirmar', 'difundir', 'contaminar', 'aumentar', 'condenar', 'demandar', 'obligar',
+  'dominar', 'encargar', 'valorar', 'votar', 'fundar', 'emigrar', 'adaptar', 'integrar', 'escapar', 'acostumbrar', 'montar', 'fracasar',
+  'llorar', 'lograr', 'insistir', 'fijar', 'tardar', 'consistir', 'burlar', 'disculpar', 'pelear', 'enfrentar', 'dedicar', 'conformar',
+  'admitir', 'coincidir', 'decepcionar', 'destacar', 'sobrar', 'impresionar', 'adjuntar', 'comunicar', 'molar', 'currar', 'flipar', 'meter'];
 const END = {
   ar: ['o', 'as', 'a', 'amos', 'áis', 'an'],
   er: ['o', 'es', 'e', 'emos', 'éis', 'en'],
@@ -107,21 +142,25 @@ const PRET = {
   dar: ['di', 'diste', 'dio', 'dimos', 'disteis', 'dieron'], ver: ['vi', 'viste', 'vio', 'vimos', 'visteis', 'vieron'],
 };
 const PSTEM = { tener: 'tuv', estar: 'estuv', poder: 'pud', poner: 'pus', saber: 'sup', hacer: 'hic', querer: 'quis', venir: 'vin',
-  decir: 'dij', traer: 'traj', conducir: 'conduj', traducir: 'traduj', haber: 'hub' };
+  decir: 'dij', traer: 'traj', conducir: 'conduj', traducir: 'traduj', haber: 'hub',
+  proponer: 'propus', oponer: 'opus', mantener: 'mantuv', detener: 'detuv', reducir: 'reduj' };
 const STEM3 = { dormir: 'durm', morir: 'mur', pedir: 'pid', repetir: 'repit', seguir: 'sigu', preferir: 'prefir',
-  sentir: 'sint', hervir: 'hirv', mentir: 'mint', despedir: 'despid', convertir: 'convirt', conseguir: 'consigu', arrepentir: 'arrepint' }; // hij/zij-vormen en gerundio
+  sentir: 'sint', hervir: 'hirv', mentir: 'mint', despedir: 'despid', convertir: 'convirt', conseguir: 'consigu', arrepentir: 'arrepint',
+  invertir: 'invirt', advertir: 'advirt', desmentir: 'desmint', referir: 'refir', rendir: 'rind', elegir: 'elig' }; // hij/zij-vormen en gerundio
 const IMPF = {
   ser: ['era', 'eras', 'era', 'éramos', 'erais', 'eran'], ir: ['iba', 'ibas', 'iba', 'íbamos', 'ibais', 'iban'],
   ver: ['veía', 'veías', 'veía', 'veíamos', 'veíais', 'veían'],
 };
 const PART = { hacer: 'hecho', ver: 'visto', escribir: 'escrito', volver: 'vuelto', devolver: 'devuelto', envolver: 'envuelto',
-  poner: 'puesto', decir: 'dicho', abrir: 'abierto', romper: 'roto', morir: 'muerto' };
+  poner: 'puesto', decir: 'dicho', abrir: 'abierto', romper: 'roto', morir: 'muerto',
+  proponer: 'propuesto', oponer: 'opuesto', descubrir: 'descubierto' };
 const GER = { decir: 'diciendo', venir: 'viniendo', poder: 'pudiendo', ir: 'yendo' };
-const IMP = { decir: 'di', hacer: 'haz', poner: 'pon', salir: 'sal', venir: 'ven', tener: 'ten', ir: 've', ser: 'sé' };
+const IMP = { decir: 'di', hacer: 'haz', poner: 'pon', salir: 'sal', venir: 'ven', tener: 'ten', ir: 've', ser: 'sé',
+  proponer: 'propón', oponer: 'opón', mantener: 'mantén', detener: 'detén' };
 const USTED = { ir: 'vaya', ser: 'sea', estar: 'esté', dar: 'dé', saber: 'sepa', haber: 'haya' };
 // B1: futuro en condicional (eigen stam) en presente de subjuntivo (eigen stam of eigen vormen).
 const FSTEM = { tener: 'tendr', poner: 'pondr', salir: 'saldr', venir: 'vendr', valer: 'valdr', poder: 'podr', saber: 'sabr', haber: 'habr',
-  querer: 'querr', hacer: 'har', decir: 'dir' };
+  querer: 'querr', hacer: 'har', decir: 'dir', proponer: 'propondr', oponer: 'opondr', mantener: 'mantendr', detener: 'detendr' };
 const SUBJ = { ser: 'se', ir: 'vay', saber: 'sep', haber: 'hay',
   estar: ['esté', 'estés', 'esté', 'estemos', 'estéis', 'estén'], dar: ['dé', 'des', 'dé', 'demos', 'deis', 'den'] };
 const soft = s => s.replace(/c$/, 'qu').replace(/g$/, 'gu').replace(/z$/, 'c'); // spelling voor een e: busqué, llegué, empecé
@@ -129,25 +168,30 @@ const soft = s => s.replace(/c$/, 'qu').replace(/g$/, 'gu').replace(/z$/, 'c'); 
 // Alle vormen van een infinitief per tijd. imp: tú, vosotros, usted, ustedes.
 // subj: presente de subjuntivo; de ontkennende gebiedende wijs gebruikt dezelfde vormen (no hables, no habléis).
 // De pluscuamperfecto is de imperfecto van haber plus het deelwoord.
+// B2: subjI is de imperfecto de subjuntivo op -ra, gemaakt van de zij-vorm van de indefinido (hablaron, hablara).
+// De samengestelde tijden zijn een vorm van haber (habré, habría, haya, hubiera) plus het deelwoord.
 export function forms(v) {
-  const s = v.slice(0, -2), ar = v.endsWith('ar'), vow = !ar && /[aeo]$/.test(s), p = PSTEM[v], t = STEM3[v] || s;
+  const s = v.slice(0, -2), ar = v.endsWith('ar'), vow = !ar && /[aeo]$/.test(s), uir = /[^gq]uir$/.test(v), p = PSTEM[v], t = STEM3[v] || s;
   const pres = conjugate(v), yo = pres[0].slice(0, -1);
   const pret = PRET[v]
     || (p && [p + 'e', p + 'iste', (v === 'hacer' ? 'hiz' : p) + 'o', p + 'imos', p + 'isteis', p + (p.endsWith('j') ? 'eron' : 'ieron')])
     || (ar && [soft(s) + 'é', s + 'aste', s + 'ó', s + 'amos', s + 'asteis', s + 'aron'])
     || (vow && [s + 'í', s + 'íste', s + 'yó', s + 'ímos', s + 'ísteis', s + 'yeron'])
+    || (uir && [s + 'í', s + 'iste', s + 'yó', s + 'imos', s + 'isteis', s + 'yeron']) // construyó
     || [s + 'í', s + 'iste', t + 'ió', s + 'imos', s + 'isteis', t + 'ieron'];
   const impf = IMPF[v] || (ar ? ['aba', 'abas', 'aba', 'ábamos', 'abais', 'aban'] : ['ía', 'ías', 'ía', 'íamos', 'íais', 'ían']).map(e => s + e);
   const part = PART[v] || s + (ar ? 'ado' : vow ? 'ído' : 'ido');
-  const ger = GER[v] || (ar ? s + 'ando' : vow ? s + 'yendo' : t + 'iendo');
+  const ger = GER[v] || (ar ? s + 'ando' : vow || uir ? s + 'yendo' : t + 'iendo');
   const ud = USTED[v] || (ar ? soft(yo) + 'e' : yo + 'a');
   const f = FSTEM[v] || v;
   const fut = ['é', 'ás', 'á', 'emos', 'éis', 'án'].map(e => f + e), cond = ['ía', 'ías', 'ía', 'íamos', 'íais', 'ían'].map(e => f + e);
   // Subjuntivo: stam van de ik-vorm. Bij een klinkerwissel (pienso, vuelvo, pido) houden nosotros en vosotros de gewone stam of die van STEM3.
-  const change = yo === pres[1].slice(0, -2) && yo !== s, wide = !change ? yo : v.endsWith('ir') ? t : s;
+  const change = yo === pres[1].slice(0, -2) && yo !== s, wide = !change || uir ? yo : v.endsWith('ir') ? t : s;
   const own = SUBJ[v], se = ar ? ['e', 'es', 'e', 'emos', 'éis', 'en'] : ['a', 'as', 'a', 'amos', 'áis', 'an'];
   const subj = Array.isArray(own) ? own : se.map((e, i) => own ? own + e : (ar ? soft(i === 3 || i === 4 ? wide : yo) : i === 3 || i === 4 ? wide : yo) + e);
-  return { pres, pret, impf, part: [part], ger: [ger], imp: [IMP[v] || pres[2], v.slice(0, -1) + 'd', ud, ud === 'dé' ? 'den' : ud + 'n'], fut, cond, subj };
+  const r = pret[5].slice(0, -3), ra = r.slice(0, -1) + (r.endsWith('a') ? 'á' : 'é'); // hablaron: habla-, habláramos
+  const subjI = [r + 'ra', r + 'ras', r + 'ra', ra + 'ramos', r + 'rais', r + 'ran'];
+  return { pres, pret, impf, part: [part], ger: [ger], imp: [IMP[v] || pres[2], v.slice(0, -1) + 'd', ud, ud === 'dé' ? 'den' : ud + 'n'], fut, cond, subj, subjI };
 }
 
 // QUIET: wel herkend in de lesstof, niet gebruikt voor foutlabels (casa en corto zijn ook gewone woorden).

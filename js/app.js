@@ -347,7 +347,7 @@ function sessionView() {
     ? `<button class="say big" data-act="say" data-text="${h(q.say)}">${ICON.say}</button>`
     : `<div class="prompt">${q.say ? `<button class="say" data-act="say" data-text="${h(q.say)}">${ICON.say}</button>` : ''}
         ${item.type === 'w' && q.lang === 'es' && EMOJI[item.es] ? `<div class="pic small">${EMOJI[item.es]}</div>` : ''}
-        <div class="txt ${q.lang === 'nl' || item.type === 'c' ? 'es' : ''}">${shown}${item.type === 'c' ? `<div class="sub">${h(item.nl)}</div>` : ''}${ses.gloss ? `<div class="gloss">${h(ses.gloss)}</div>` : ''}</div></div>`;
+        <div class="txt ${q.lang === 'nl' ? 'es' : ''}">${item.type === 'c' ? `${h(item.nl)}<div class="clz es">${shown}</div>` : shown}${ses.gloss ? `<div class="gloss">${h(ses.gloss)}</div>` : ''}</div></div>`;
   let body = '';
   if (q.kind === 'mc') {
     body = `<div class="opts">${q.options.map((o, i) => {

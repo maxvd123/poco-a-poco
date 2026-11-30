@@ -53,7 +53,7 @@ const { conjugate, FORM2LEMMA, VERBS, lemmas } = await import('./js/verbs.js');
 const { norm } = await import('./js/grade.js');
 const known = new Set([...NAMES].map(n => n.toLowerCase())); let problems = 0;
 for (const l of LESSONS) {
-  const src = l.unit.lessons[l.idx];
+  const src = l.src;
   for (const [es] of src.w || []) { norm(es).split(' ').forEach(t => known.add(t)); if (VERBS.has(es.replace(/se$/, ''))) known.add(es.replace(/se$/, '')); if (/^[a-zñ]+(ar|er|ir)$/.test(es)) conjugate(es).forEach(f => known.add(f)); }
   for (const [tpl, ans, , opts] of src.c || []) { norm(tpl.replace('___', ans)).split(' ').forEach(t => known.add(t)); if (!opts.includes(ans)) { problems++; console.log('antwoord niet in keuzes:', tpl, ans); } }
   for (const [es, , o = {}] of src.s || []) for (const t of norm(es.replace(/[«»]/g, '')).split(' '))

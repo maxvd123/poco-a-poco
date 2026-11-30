@@ -6,6 +6,10 @@ import { gradeEs, gradeNl, norm, GRAMMAR } from './grade.js';
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const sample = (a, n) => shuffle([...a]).slice(0, n);
 
+const coreDone = (state, unit) => LESSONS.every(l => l.unit !== unit || l.bonus || state.done.includes(l.key));
+export const unitOpen = (state, unit, units) => unit === units[0] || coreDone(state, units[units.indexOf(unit) - 1]);
+export const unitDone = coreDone;
+// De volgende les: de eerste niet-gedane les, extra woordlessen van een unit vóór de volgende unit.
 export const nextLesson = state => LESSONS.find(l => !state.done.includes(l.key));
 export const dueCards = (state, now) => {
   const due = Object.keys(state.cards).filter(id => itemOf(id) && state.cards[id].reps > 0 && state.cards[id].due <= now);
@@ -25,7 +29,7 @@ const conceptCards = (state, code, skip, n) => Object.keys(state.cards)
 
 // mode: 'auto', 'review', 'weak' of { lesson: key } om een les opnieuw te oefenen
 export function buildSession(state, now, mode = 'auto', opts = {}) {
-  const s = build(state, now, mode);
+  const s = build(state, now, mode, opts);
   if (opts.match) {
     // Paren koppelen: vijf woorden uit deze sessie, ongeveer halverwege.
     const seen = new Set(), words = [];
@@ -42,7 +46,7 @@ export function buildSession(state, now, mode = 'auto', opts = {}) {
   }
   return s;
 }
-function build(state, now, mode) {
+function build(state, now, mode, opts) {
   const E = cardId => ({ cardId, retry: 0 });
   if (mode.lesson) {
     const ids = LESSONS.find(l => l.key === mode.lesson).items.flatMap(id => cardIds(ITEMS[id])).filter(id => state.cards[id] && !id.endsWith('#r'));
@@ -56,8 +60,8 @@ function build(state, now, mode) {
     return { queue: shuffle(ids).map(E), lesson: null, kind: 'Zwakke punten', concept: code };
   }
   const due = shuffle(dueCards(state, now));
-  const lesson = nextLesson(state);
-  const withLesson = mode === 'auto' && lesson && recentAccuracy(state) >= 0.75 && due.length <= 40;
+  const lesson = opts.lessonKey ? LESSONS.find(l => l.key === opts.lessonKey) : nextLesson(state);
+  const withLesson = mode === 'auto' && lesson && (opts.lessonKey || (recentAccuracy(state) >= 0.75 && due.length <= 40));
   const reviews = due.slice(0, withLesson ? 8 : 20);
   const inQueue = new Set(reviews);
 

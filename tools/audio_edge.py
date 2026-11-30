@@ -9,7 +9,7 @@ async def one(item, sem, fails):
     async with sem:
         for attempt in range(3):
             try:
-                await edge_tts.Communicate(item['text'], item['voice'], rate='-8%').save(str(out))
+                await edge_tts.Communicate(item['text'], item['voice'], rate=item.get('rate', '-8%')).save(str(out))
                 if out.stat().st_size > 500:
                     return
             except Exception as e:  # netwerk of dienst: opnieuw proberen

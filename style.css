@@ -290,3 +290,14 @@ button, .opt, .tile, .node { touch-action: manipulation; }
 .node.lock svg { width: 24px; height: 24px; color: var(--soft); }
 .week i svg { width: 18px; height: 18px; }
 .bigno svg { width: 56px; height: 56px; vertical-align: -8px; margin-right: 6px; }
+
+/* Extra woordlessen en verhalen op het pad */
+.node.open { background: var(--sun); box-shadow: 0 7px 0 color-mix(in srgb, var(--sun) 70%, #000); }
+.node.bonus { width: 60px; height: 55px; }
+.node.bonus.lock { color: var(--soft); }
+.node .aa { font-size: 20px; font-weight: 900; }
+
+/* Lijniconen bij woorden */
+.wicon { width: 26px; height: 26px; flex: none; color: var(--blue); }
+.pic { margin-top: 12px; }
+.pic .wicon { width: 92px; height: 92px; color: var(--pri); }

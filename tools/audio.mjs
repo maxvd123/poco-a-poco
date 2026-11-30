@@ -12,8 +12,10 @@ const MEN = new Set(['Luis', 'Tom', 'Carlos']);
 const clean = t => t.replace(/[«»]/g, '').replace(/\.\.\./g, ', ');
 
 const want = new Map();   // key -> { key, text, voice }
-const add = (text, voice) => { const key = audioKey(text); if (!want.has(key)) want.set(key, { key, text: clean(text), voice }); };
+const add = (text, voice, rate) => { const key = audioKey(text); if (!want.has(key)) want.set(key, { key, text: clean(text), voice, ...(rate ? { rate } : {}) }); };
 for (const u of UNITS) for (const [who, es] of u.dialog?.lines || []) add(es, MEN.has(who) ? ALVARO : ELVIRA);
+// Verhalen: afwisselend een mannen- en vrouwenstem per unit, op gewoon spreektempo.
+for (const u of UNITS) for (const [es] of u.story?.lines || []) add(es, u.id % 2 ? ALVARO : ELVIRA, '+0%');
 for (const i of Object.values(ITEMS)) add(i.type === 'c' ? i.full : i.es, ELVIRA);
 
 for (const f of readdirSync(dir)) if (!f.endsWith('.mp3') && f !== 'index.json') rmSync(dir + f);   // oude stem opruimen

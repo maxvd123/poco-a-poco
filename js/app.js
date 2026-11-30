@@ -3,6 +3,8 @@ import { load, save, blank } from './store.js';
 import { buildSession, makeQuestion, check, apply, dueCards, nextLesson, recentAccuracy, weakestConcept, streak } from './session.js';
 import { LABELS, GRAMMAR, norm, strip, lev } from './grade.js';
 import { audioKey } from './hash.js';
+import { ICONS } from './icons.js';
+import { WORDICON } from './wordicons.js';
 import { lemmas } from './verbs.js';
 import { dayKey, dayStart, DAY } from './fsrs.js';
 
@@ -27,6 +29,8 @@ const ICON = {
   chart: svg('<path d="M5 20V11M12 20V4M19 20v-6"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'),
 };
+// Lijnicoon bij een woord, als er een passend icoon voor is.
+const wicon = es => ICONS[WORDICON[es]] ? `<svg class="wicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round">${ICONS[WORDICON[es]]}</svg>` : '';
 const LOGO = `<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#F04860"/><g fill="#FFF6F4"><path d="M24 7c5 5 5 10 0 15-5-5-5-10 0-15zM24 41c-5-5-5-10 0-15 5 5 5 10 0 15zM7 24c5-5 10-5 15 0-5 5-10 5-15 0zM41 24c-5 5-10 5-15 0 5-5 10-5 15 0z"/></g><circle cx="24" cy="24" r="3.4" fill="#12B5A4"/></svg>`;
 
 /* ---------- Spaanse stem ---------- */
@@ -150,10 +154,11 @@ async function record() {
   if (!SR) return;
   synth?.cancel(); player?.pause();
   const q = ses.q, chunks = []; let mr = null, stream = null, alts = [];
-  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (!ios) try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); mr = new MediaRecorder(stream); mr.ondataavailable = e => chunks.push(e.data); mr.start(); } catch { /* zonder opname verder */ }
-  rec = new SR(); rec.lang = 'es-ES'; rec.maxAlternatives = 5; rec.interimResults = false;
-  rec.onresult = e => { alts = [...e.results[0]].map(a => a.transcript); };
+  // Op een telefoon kan de microfoon maar door één ding tegelijk gebruikt worden: daar alleen herkennen, niet ook opnemen.
+  const mobile = /Android|iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!mobile) try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); mr = new MediaRecorder(stream); mr.ondataavailable = e => chunks.push(e.data); mr.start(); } catch { /* zonder opname verder */ }
+  rec = new SR(); rec.lang = 'es-ES'; rec.maxAlternatives = 5; rec.interimResults = true;   // tussenresultaten bewaren, zodat vroeg stoppen niets weggooit
+  rec.onresult = e => { const last = e.results[e.results.length - 1]; alts = [[...e.results].map(r => r[0].transcript).join(' '), ...[...last].map(a => a.transcript)]; };
   rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') alert('De microfoon is geblokkeerd. Sta hem toe via het slotje in de adresbalk.'); };
   rec.onend = () => {
     rec = null;
@@ -233,7 +238,7 @@ const todayMs = () => (state.days[dayKey(now())] || { ms: 0 }).ms;
 const fmtDate = ts => new Date(ts - 6 * 3600000).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
 const go = (name, extra = {}) => { view = { name, ...extra }; render(); window.scrollTo(0, 0); };
 const lessonsOf = unit => LESSONS.filter(l => l.unit === unit);
-const unitDone = unit => lessonsOf(unit).every(l => state.done.includes(l.key));
+const unitDone = unit => lessonsOf(unit).every(l => l.bonus || state.done.includes(l.key));
 const unitOpen = unit => unit === UNITS[0] || unitDone(UNITS[UNITS.indexOf(unit) - 1]);
 
 /* ---------- Start ---------- */
@@ -252,10 +257,13 @@ function home() {
       <small>Unit ${u.id}</small><b>${h(u.title)}</b></button>`;
     if (!open) return ban;
     const node = (cls, act, attr, icon) => `<button class="node ${cls}" style="--x:${[0, 56, 0, -56][k++ % 4]}px" data-act="${act}" ${attr}>${icon}</button>`;
-    const nodes = lessonsOf(u).map(l => {
-      const d = state.done.includes(l.key), n = lesson && l.key === lesson.key;
-      return node(d ? 'done' : n ? 'next' : 'lock', d ? 'redo' : n ? 'start' : '', `data-key="${l.key}" ${d || n ? '' : 'disabled'}`, d ? ICON.check : n ? ICON.star : ICON.lock);
-    }).join('') + (done ? node(state.dialogs.includes(u.id) ? 'done' : 'talk', 'dialog', `data-unit="${u.id}"`, ICON.chat) : '');
+    const ls = lessonsOf(u), first = ls.find(l => !state.done.includes(l.key));   // per unit is de eerste niet-gedane les te starten
+    const nodes = ls.map(l => {
+      const d = state.done.includes(l.key), n = lesson && l.key === lesson.key && !hold, o = l === first;
+      const extra = l.bonus && !ls[ls.indexOf(l) - 1].bonus ? node(state.dialogs.includes(u.id) ? 'done' : done ? 'talk' : 'lock', done ? 'dialog' : '', `data-unit="${u.id}" ${done ? '' : 'disabled'}`, ICON.chat) : '';
+      return extra + node((d ? 'done' : n ? 'next' : o ? 'open' : 'lock') + (l.bonus ? ' bonus' : ''), d ? 'redo' : o ? 'startl' : '', `data-key="${l.key}" ${d || o ? '' : 'disabled'}`, d ? ICON.check : l.bonus ? '<span class="aa">Aa</span>' : o ? ICON.star : ICON.lock);
+    }).join('') + (ls.some(l => l.bonus) ? '' : done ? node(state.dialogs.includes(u.id) ? 'done' : 'talk', 'dialog', `data-unit="${u.id}"`, ICON.chat) : '')
+      + (u.story && done ? node((state.stories || []).includes(u.id) ? 'done' : 'talk', 'story', `data-unit="${u.id}"`, ICON.learn) : '');
     return `${ban}<div class="snake">${nodes}</div>`;
   }).join('');
   return `<div class="top"><div class="brand">${LOGO}<b>Poco a poco</b></div><span class="chip">${ICON.flame}${streak(state, t)}</span><span class="chip goal">${mins}/${goal} min</span></div>
@@ -272,15 +280,15 @@ const nav = on => `<nav class="nav"><div>
   <button class="${on === 'settings' ? 'on' : ''}" data-act="go" data-to="settings">${ICON.gear}Instellingen</button></div></nav>`;
 
 /* ---------- Sessie ---------- */
-function startSession(mode) {
+function startSession(mode, lessonKey) {
   // Een onderbroken sessie van dezelfde dag gaat verder waar je was.
   const r = state.resume;
-  if (mode === 'auto' && r && r.day === dayKey(now()) && r.queue.length) {
+  if (mode === 'auto' && !lessonKey && r && r.day === dayKey(now()) && r.queue.length) {
     ses = { ...r, queue: [...r.queue], lesson: LESSONS.find(l => l.key === r.lesson) || null, codes: { ...r.codes }, t0: now() };
     view = { name: 'session' };
     return nextQ();
   }
-  const s = buildSession(state, now(), mode, { speak: !!SR && state.settings.speak !== false, match: true });
+  const s = buildSession(state, now(), mode, { speak: !!SR && state.settings.speak !== false, match: true, lessonKey });
   if (!s.queue.length) return;
   ses = { ...s, total: s.queue.filter(e => !e.intro).length, cleared: 0, n: 0, ok: 0, codes: {}, newWords: 0, t0: now() };
   view = { name: 'session' };
@@ -347,7 +355,7 @@ function sessionView() {
   const pct = ses.total ? (ses.cleared / ses.total) * 100 : 0;
   const bar = `<div class="sbar"><button class="x" data-act="quit" aria-label="Stoppen">${ICON.x}</button><div class="prog"><i style="width:${pct}%"></i></div></div>`;
   if (q.kind === 'intro') {
-    return `<div class="session">${bar}<div class="card intro"><span class="tag">Nieuw</span>
+    return `<div class="session">${bar}<div class="card intro"><span class="tag">Nieuw</span>${wicon(item.es) ? `<div class="pic">${wicon(item.es)}</div>` : ''}
       <button class="say" style="margin:10px auto 0" data-act="say" data-text="${h(item.es)}">${ICON.say}</button>
       <div class="es big">${h(item.es)}</div><div class="nl">${h(item.nl)}</div>
       ${item.note ? `<div class="note">${h(item.note)}</div>` : ''}</div>
@@ -430,15 +438,16 @@ function unitView() {
     <h1>${h(u.title)}</h1><p class="soft">${h(u.goal)}</p>
     <div class="prose">${u.intro}</div>
     <div class="sec">Woorden in deze unit</div><div class="words">${words.map(w => `<div class="word">
-      <button class="say mini" data-act="say" data-text="${h(w.es)}">${ICON.say}</button><span class="es">${h(w.es)}</span><span class="nl">${h(w.nl)}</span></div>`).join('')}</div></div>`;
+      <button class="say mini" data-act="say" data-text="${h(w.es)}">${ICON.say}</button>${wicon(w.es)}<span class="es">${h(w.es)}</span><span class="nl">${h(w.nl)}</span></div>`).join('')}</div></div>`;
 }
 function dialogView() {
-  const u = UNITS.find(x => x.id === view.unit), d = u.dialog, a = view.answers || {};
+  const u = UNITS.find(x => x.id === view.unit), story = view.name === 'story', d = story ? u.story : u.dialog, a = view.answers || {};
+  const lines = d.lines.map(l => l.length === 3 ? l : ['', ...l]);
   const allRight = d.q.every((q, i) => a[i] === q[2]);
   return `<div class="page"><button class="back" data-act="go" data-to="home">${ICON.back}Leerpad</button>
     <h1>${h(d.title)}</h1>
     <div style="margin:14px 0"><button class="dot link" data-act="playall">Speel alles af</button> <button class="dot" data-act="toggle-nl">${view.nl ? 'Verberg' : 'Toon'} vertaling</button></div>
-    ${d.lines.map(([who, es, nl]) => `<div class="line"><div class="who">${h(who[0])}</div>
+    ${lines.map(([who, es, nl]) => `<div class="line">${who ? `<div class="who">${h(who[0])}</div>` : ''}
       <button class="bubble" data-act="say" data-text="${h(es)}"><div class="es">${h(es)}</div>${view.nl ? `<div class="nl">${h(nl)}</div>` : ''}</button></div>`).join('')}
     <div class="sec">Begrepen?</div>
     ${d.q.map(([q, opts, right], i) => `<p style="margin:14px 0 8px;font-weight:700">${h(q)}</p><div class="opts">${opts.map((o, k) =>
@@ -497,7 +506,7 @@ function settingsView() {
 }
 
 /* ---------- Tekenen en bediening ---------- */
-const VIEWS = { home, session: sessionView, done: doneView, unit: unitView, dialog: dialogView, stats: statsView, settings: settingsView };
+const VIEWS = { home, session: sessionView, done: doneView, unit: unitView, dialog: dialogView, story: dialogView, stats: statsView, settings: settingsView };
 function render() { app.innerHTML = VIEWS[view.name](); }
 
 const ACT = {
@@ -506,6 +515,8 @@ const ACT = {
   review: () => startSession('review'),
   weak: () => startSession('weak'),
   redo: el => startSession({ lesson: el.dataset.key }),
+  startl: el => startSession('auto', el.dataset.key),
+  story: el => go('story', { unit: +el.dataset.unit, answers: {} }),
   unit: el => go('unit', { unit: +el.dataset.unit }),
   dialog: el => go('dialog', { unit: +el.dataset.unit, answers: {} }),
   say: el => speak(el.dataset.text),
@@ -525,9 +536,9 @@ const ACT = {
   tile: el => { SFX.tap(); ses.built.push(+el.dataset.i); if (ses.q.lang === 'es') speak(ses.q.tiles[+el.dataset.i]); render(); },
   untile: el => { ses.built.splice(+el.dataset.k, 1); render(); },
   'toggle-nl': () => { view.nl = !view.nl; render(); },
-  playall: () => { const lines = UNITS.find(x => x.id === view.unit).dialog.lines.map(l => l[1]); const go = i => { if (i < lines.length && view.name === 'dialog') speak(lines[i], () => go(i + 1)); }; go(0); },
+  playall: () => { const u = UNITS.find(x => x.id === view.unit), name = view.name, lines = (name === 'story' ? u.story : u.dialog).lines.map(l => l[l.length - 2]); const go = i => { if (i < lines.length && view.name === name) speak(lines[i], () => go(i + 1)); }; go(0); },
   dq: el => { view.answers[+el.dataset.i] = +el.dataset.k; render(); },
-  'dialog-done': () => { if (!state.dialogs.includes(view.unit)) state.dialogs.push(view.unit); save(state); go('home'); },
+  'dialog-done': () => { const list = view.name === 'story' ? (state.stories = state.stories || []) : state.dialogs; if (!list.includes(view.unit)) list.push(view.unit); save(state); synth?.cancel(); player?.pause(); go('home'); },
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' })); a.download = `poco-a-poco-${dayKey(now())}.json`; a.click(); },
   import: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json'; i.onchange = async () => { try { const d = JSON.parse(await i.files[0].text()); if (!d.cards || !d.log) throw 0; state = Object.assign(blank(), d); save(state); go('home'); } catch { alert('Dit bestand is geen reservekopie van Poco a poco.'); } }; i.click(); },
   reset: () => { if (!view.confirmReset) { view.confirmReset = true; return render(); } state = blank(); save(state); go('home'); },

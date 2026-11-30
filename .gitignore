@@ -1,0 +1,4 @@
+tools/.venv/
+audio/todo.json
+.DS_Store
+node_modules/

@@ -322,3 +322,6 @@ button, .opt, .tile, .node { touch-action: manipulation; }
 .tipcard { background: var(--sun-bg); border-color: transparent; }
 
 .bubnl { display: block; font-size: 14px; color: var(--soft); margin-top: 4px; }
+
+button.word { width: 100%; background: none; }
+div.bub { display: block; }

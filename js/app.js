@@ -245,6 +245,19 @@ function callContext() {
   return { level, units: n, cur, grammar: [...doneUnits.slice(-14), cur].map(u => u.goal).join('; '), words: known.join(', ') };
 }
 const scenarios = () => { const { cur } = callContext(); return [['Vrij gesprek', 'A free, friendly chat about the learner: how they are, their day, what they like.'], [cur.title, `Practise this goal from the unit the learner is working on: ${cur.goal}. Set up a small everyday situation around it and play your part.`], callContext().units >= 18 ? ['In een café', 'You are the waiter in a café in Madrid and the learner is the customer. Take the order, ask follow-up questions, and bring the bill at the end.'] : ['Kennismaken', 'You and the learner meet for the first time. Get to know each other with the simplest questions the learner can already answer.']]; };
+// Welke woorden van de tijger heeft de leerling nog niet geoefend? Wordt per gesprek bewaard om de tijger te kunnen bijsturen.
+const CALL_BASIC = new Set('y o de a en el la los las un una no sí que del al me te se lo le nos os mi tu su es'.split(' '));
+function unknownWords(lines) {
+  const known = new Set();
+  for (const [id, c] of Object.entries(state.cards)) if (id.endsWith('#p') && c.reps > 0 && itemOf(id)) norm(itemOf(id).es).split(' ').forEach(t => known.add(t));
+  const ok = t => CALL_BASIC.has(t) || known.has(t) || /^\d+$/.test(t) || (lemmas(t) || []).some(l => known.has(l) || known.has(l + 'se'))
+    || [t.replace(/es$/, ''), t.replace(/s$/, ''), t.replace(/as?$/, 'o'), t.replace(/os$/, 'o')].some(v => known.has(v));
+  return [...new Set(lines.flatMap(l => norm(l).split(' ')).filter(t => t && !ok(t)))];
+}
+const callText = c => [`Gesprek ${new Date(c.t).toLocaleString('nl-NL')} · ${c.scenario} · ${c.model} · niveau ${c.level}, ${c.units} units, ${c.known} woorden geoefend`,
+  ...c.log.map(([who, t]) => `${who === 't' ? 'Tigre' : 'Ik'}: ${t}`),
+  c.unknown.length ? `Niet geoefende woorden van Tigre: ${c.unknown.join(', ')}` : 'Tigre bleef binnen de geoefende woorden.',
+  c.fb ? `Feedback: ${c.fb.goed || ''}${(c.fb.verbeteringen || []).map(v => `\n- ${v.jij} -> ${v.beter} (${v.waarom})`).join('')}${c.fb.tip ? `\nTip: ${c.fb.tip}` : ''}` : ''].join('\n');
 async function callTurn() {
   call.status = 'denkt'; call.error = ''; render();
   try {
@@ -278,7 +291,7 @@ function callHear() {
 }
 function callStart(i) {
   const ctx = callContext(), [name, brief] = scenarios()[i];
-  call = { phase: 'live', model: callModel(), scenario: name, system: systemPrompt({ ...ctx, scenario: brief }), messages: [{ role: 'user', content: '(El estudiante contesta la llamada.)' }], log: [], cost: 0, status: '', error: '', t0: now() };
+  call = { phase: 'live', level: ctx.level, units: ctx.units, model: callModel(), scenario: name, system: systemPrompt({ ...ctx, scenario: brief }), messages: [{ role: 'user', content: '(El estudiante contesta la llamada.)' }], log: [], cost: 0, status: '', error: '', t0: now() };
   callTurn();
 }
 async function callEnd() {
@@ -296,13 +309,29 @@ async function callEnd() {
     const raw = res.text.slice(res.text.indexOf('{'), res.text.lastIndexOf('}') + 1);
     try { call.fb = JSON.parse(raw); } catch { call.fb = { goed: res.text, verbeteringen: [], tip: '' }; }
   } catch (e) { call.fb = { goed: '', verbeteringen: [], tip: '', error: errorText(e) }; }
+  // Het hele gesprek bewaren (laatste 40), zodat het terug te lezen en te delen is.
+  const tiger = call.log.filter(l => l[0] === 't').map(l => l[1]);
+  (state.callLogs = state.callLogs || []).push({ t: call.t0, scenario: call.scenario, model: call.model, level: call.level, units: call.units,
+    known: Object.entries(state.cards).filter(([id, c]) => id.endsWith('#p') && c.reps > 0).length, log: call.log, unknown: unknownWords(tiger), fb: call.fb, cost: +call.cost.toFixed(4) });
+  state.callLogs = state.callLogs.slice(-40); save(state);
   if (call && call.phase === 'feedback') render();
 }
 function callView() {
+  const logs = state.callLogs || [];
+  if (!call && view.log != null && logs[view.log]) {
+    const c = logs[view.log];
+    return `<div class="page"><button class="back" data-act="call-list">${ICON.back}Bellen</button><h1>${h(c.scenario)}</h1><p class="soft small">${new Date(c.t).toLocaleString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · ${h(c.model.replace('claude-', ''))}</p>
+      <div class="chat" style="margin-top:14px">${c.log.map(([who, t, nl]) => `<div class="bub ${who}"><span class="es">${h(t)}</span>${nl ? `<span class="bubnl">${h(nl)}</span>` : ''}</div>`).join('')}</div>
+      <div class="card tipcard"><b>${c.unknown.length ? 'Niet geoefende woorden' : 'Binnen je woorden gebleven'}</b>${c.unknown.length ? `<p class="es">${h(c.unknown.join(', '))}</p>` : ''}</div>
+      ${(c.fb && c.fb.verbeteringen || []).map(v => `<div class="card fix"><p class="soft small">${h(v.jij || '')}</p><p class="es better">${h(v.beter || '')}</p><p class="small">${h(v.waarom || '')}</p></div>`).join('')}
+      <button class="btn" style="margin-top:16px" data-act="call-copy" data-i="${view.log}">${view.copied ? 'Gekopieerd' : 'Kopieer dit gesprek'}</button></div>`;
+  }
   if (!call) {
     return `<div class="top"><div class="brand">${LOGO}<b>Bellen</b></div></div><div class="hero">${sol('happy', true)}
       ${getKey() ? scenarios().map(([name], i) => `<button class="btn ${i ? 'ghost' : ''}" data-act="call-start" data-i="${i}">${h(name)}</button>`).join('')
-        : `<div class="herolabel">API-sleutel nodig</div><button class="btn" data-act="go" data-to="settings">Naar instellingen</button>`}</div>${nav('call')}`;
+        : `<div class="herolabel">API-sleutel nodig</div><button class="btn" data-act="go" data-to="settings">Naar instellingen</button>`}</div>
+      ${logs.length ? `<div class="sec">Eerdere gesprekken</div><div class="card"><div class="words">${logs.map((c, i) => `<button class="word" data-act="call-open" data-i="${i}"><span class="es" style="text-align:left">${h(c.scenario)}</span><span class="nl">${new Date(c.t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}${c.unknown.length ? ` · ${c.unknown.length} onbekend` : ''}</span></button>`).reverse().join('')}</div>
+        <button class="btn ghost" style="margin-top:14px" data-act="call-copy" data-i="all">${view.copied ? 'Gekopieerd' : 'Kopieer alle gesprekken'}</button></div>` : ''}${nav('call')}`;
   }
   if (call.phase === 'feedback') {
     const fb = call.fb;
@@ -622,6 +651,10 @@ const ACT = {
   'key-clear': () => { setKey(''); render(); },
   'call-start': el => callStart(+el.dataset.i),
   'call-mic': () => callHear(),
+  'call-open': el => go('call', { log: +el.dataset.i }),
+  'call-list': () => go('call'),
+  'call-copy': async el => { const logs = state.callLogs || [], text = el.dataset.i === 'all' ? logs.map(callText).join('\n\n---\n\n') : callText(logs[+el.dataset.i]);
+    try { await navigator.clipboard.writeText(text); view.copied = true; } catch { view.copied = false; } render(); },
   'call-nl': () => { call.nl = !call.nl; render(); },
   'call-send': () => { const f = app.querySelector('.callfield'); if (f) callSay(f.value); },
   'call-end': () => callEnd(),
